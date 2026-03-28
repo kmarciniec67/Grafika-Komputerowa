@@ -44,7 +44,7 @@ void checkShaderErrors(GLuint shader, std::string type) {
         std::cout << "Błąd kompilacji " << type << ": " << buffer << std::endl;
     }
 }
-//sadasds
+//
 int main() {
     sf::ContextSettings settings;
     settings.depthBits = 24; // Ustawienie bufora głębi 
