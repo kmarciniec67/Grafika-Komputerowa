@@ -4,15 +4,25 @@
 #include <vector>
 #include <cmath>
 
-// Kody shaderów (zmienione na vec3 position, aby obsłużyć współrzędną Z)
+// Nagłówki biblioteki GLM 
+#include <glm/glm.hpp>
+#include <glm/gtc/matrix_transform.hpp>
+#include <glm/gtc/type_ptr.hpp>
+
+// Shadery z obsługą macierzy Model, View, Projection 
 const GLchar* vertexSource = R"glsl(
 #version 150 core
 in vec3 position;
 in vec3 color;
 out vec3 Color;
+
+uniform mat4 model;
+uniform mat4 view;
+uniform mat4 proj;
+
 void main() {
     Color = color;
-    gl_Position = vec4(position, 1.0);
+    gl_Position = proj * view * model * vec4(position, 1.0);
 }
 )glsl";
 
@@ -25,37 +35,57 @@ void main() {
 }
 )glsl";
 
-// Funkcja pomocnicza do sprawdzania błędów kompilacji
 void checkShaderErrors(GLuint shader, std::string type) {
     GLint status;
     glGetShaderiv(shader, GL_COMPILE_STATUS, &status);
-    if (status == GL_TRUE) {
-        std::cout << "Compilation " << type << " OK" << std::endl;
-    }
-    else {
+    if (status != GL_TRUE) {
         char buffer[512];
         glGetShaderInfoLog(shader, 512, NULL, buffer);
-        std::cout << "Compilation " << type << " ERROR\n" << buffer << std::endl;
+        std::cout << "Błąd kompilacji " << type << ": " << buffer << std::endl;
     }
 }
-
+//sadasds
 int main() {
     sf::ContextSettings settings;
-    settings.depthBits = 24;
-    sf::Window window(sf::VideoMode(800, 600), "OpenGL Wielokaty", sf::Style::Titlebar | sf::Style::Close, settings);
+    settings.depthBits = 24; // Ustawienie bufora głębi 
+    sf::Window window(sf::VideoMode(800, 600), "OpenGL Cube FPS", sf::Style::Titlebar | sf::Style::Close, settings);
 
     glewExperimental = GL_TRUE;
     glewInit();
 
-    GLuint vao;
+    // Włączenie testowania głębi (Z-bufor) 
+    glEnable(GL_DEPTH_TEST);
+
+    // Tablica wierzchołków sześcianu z instrukcji 
+    float vertices[] = {
+        -0.5f, -0.5f, -0.5f, 0.0f, 0.0f, 0.0f,  0.5f, -0.5f, -0.5f, 1.0f, 0.0f, 0.0f,
+         0.5f,  0.5f, -0.5f, 1.0f, 1.0f, 0.0f,  0.5f,  0.5f, -0.5f, 1.0f, 1.0f, 0.0f,
+        -0.5f,  0.5f, -0.5f, 0.0f, 1.0f, 0.0f, -0.5f, -0.5f, -0.5f, 0.0f, 0.0f, 0.0f,
+        -0.5f, -0.5f,  0.5f, 0.0f, 0.0f, 0.0f,  0.5f, -0.5f,  0.5f, 1.0f, 0.0f, 0.0f,
+         0.5f,  0.5f,  0.5f, 1.0f, 1.0f, 0.0f,  0.5f,  0.5f,  0.5f, 1.0f, 1.0f, 0.0f,
+        -0.5f,  0.5f,  0.5f, 0.0f, 1.0f, 0.0f, -0.5f, -0.5f,  0.5f, 0.0f, 0.0f, 0.0f,
+        -0.5f,  0.5f,  0.5f, 1.0f, 0.0f, 0.0f, -0.5f,  0.5f, -0.5f, 1.0f, 1.0f, 0.0f,
+        -0.5f, -0.5f, -0.5f, 0.0f, 1.0f, 0.0f, -0.5f, -0.5f, -0.5f, 0.0f, 1.0f, 0.0f,
+        -0.5f, -0.5f,  0.5f, 0.0f, 0.0f, 0.0f, -0.5f,  0.5f,  0.5f, 1.0f, 0.0f, 0.0f,
+         0.5f,  0.5f,  0.5f, 1.0f, 0.0f, 0.0f,  0.5f,  0.5f, -0.5f, 1.0f, 1.0f, 0.0f,
+         0.5f, -0.5f, -0.5f, 0.0f, 1.0f, 0.0f,  0.5f, -0.5f, -0.5f, 0.0f, 1.0f, 0.0f,
+         0.5f, -0.5f,  0.5f, 0.0f, 0.0f, 0.0f,  0.5f,  0.5f,  0.5f, 1.0f, 0.0f, 0.0f,
+        -0.5f, -0.5f, -0.5f, 0.0f, 1.0f, 0.0f,  0.5f, -0.5f, -0.5f, 1.0f, 1.0f, 0.0f,
+         0.5f, -0.5f,  0.5f, 1.0f, 0.0f, 0.0f,  0.5f, -0.5f,  0.5f, 1.0f, 0.0f, 0.0f,
+        -0.5f, -0.5f,  0.5f, 0.0f, 0.0f, 0.0f, -0.5f, -0.5f, -0.5f, 0.0f, 1.0f, 0.0f,
+        -0.5f,  0.5f, -0.5f, 0.0f, 1.0f, 0.0f,  0.5f,  0.5f, -0.5f, 1.0f, 1.0f, 0.0f,
+         0.5f,  0.5f,  0.5f, 1.0f, 0.0f, 0.0f,  0.5f,  0.5f,  0.5f, 1.0f, 0.0f, 0.0f,
+        -0.5f,  0.5f,  0.5f, 0.0f, 0.0f, 0.0f, -0.5f,  0.5f, -0.5f, 0.0f, 1.0f, 0.0f
+    };
+
+    GLuint vao, vbo;
     glGenVertexArrays(1, &vao);
-    glBindVertexArray(vao);
-
-    GLuint vbo;
     glGenBuffers(1, &vbo);
+    glBindVertexArray(vao);
     glBindBuffer(GL_ARRAY_BUFFER, vbo);
+    glBufferData(GL_ARRAY_BUFFER, sizeof(vertices), vertices, GL_STATIC_DRAW);
 
-    // Kompilacja i sprawdzanie shaderów
+    // Kompilacja shaderów
     GLuint vertexShader = glCreateShader(GL_VERTEX_SHADER);
     glShaderSource(vertexShader, 1, &vertexSource, NULL);
     glCompileShader(vertexShader);
@@ -72,91 +102,70 @@ int main() {
     glLinkProgram(shaderProgram);
     glUseProgram(shaderProgram);
 
-    // Parametry początkowe
-    int punkty = 3;
-    int mouse_y = 300;
-    GLenum prymityw = GL_TRIANGLE_FAN;
+    // Atrybuty (3x position, 3x color)
+    GLint posAttrib = glGetAttribLocation(shaderProgram, "position");
+    glEnableVertexAttribArray(posAttrib);
+    glVertexAttribPointer(posAttrib, 3, GL_FLOAT, GL_FALSE, 6 * sizeof(float), 0);
 
-    // Pętla główna
+    GLint colAttrib = glGetAttribLocation(shaderProgram, "color");
+    glEnableVertexAttribArray(colAttrib);
+    glVertexAttribPointer(colAttrib, 3, GL_FLOAT, GL_FALSE, 6 * sizeof(float), (void*)(3 * sizeof(float)));
+
+    // Inicjalizacja kamery 
+    glm::vec3 cameraPos = glm::vec3(0.0f, 0.0f, 3.0f);
+    glm::vec3 cameraFront = glm::vec3(0.0f, 0.0f, -1.0f);
+    glm::vec3 cameraUp = glm::vec3(0.0f, 1.0f, 0.0f);
+    float obrot = 0.0f;
+    float cameraSpeed = 0.001f;
+
     bool running = true;
     while (running) {
         sf::Event windowEvent;
-        bool updateVertices = false;
-
         while (window.pollEvent(windowEvent)) {
             if (windowEvent.type == sf::Event::Closed) running = false;
-
-            // Zmiana liczby wierzchołków ruchem myszy (Y)
-            if (windowEvent.type == sf::Event::MouseMoved) {
-                if (windowEvent.mouseMove.y > mouse_y) {
-                    punkty++;
-                    updateVertices = true;
-                }
-                else if (windowEvent.mouseMove.y < mouse_y && punkty > 3) {
-                    punkty--;
-                    updateVertices = true;
-                }
-                mouse_y = windowEvent.mouseMove.y;
-            }
-
-            // Zmiana prymitywów klawiszami 1-0
-            if (windowEvent.type == sf::Event::KeyPressed) {
-                updateVertices = true; // Odśwież widok
-                switch (windowEvent.key.code) {
-                case sf::Keyboard::Num1: prymityw = GL_POINTS; break;
-                case sf::Keyboard::Num2: prymityw = GL_LINES; break;
-                case sf::Keyboard::Num3: prymityw = GL_LINE_STRIP; break;
-                case sf::Keyboard::Num4: prymityw = GL_LINE_LOOP; break;
-                case sf::Keyboard::Num5: prymityw = GL_TRIANGLES; break;
-                case sf::Keyboard::Num6: prymityw = GL_TRIANGLE_STRIP; break;
-                case sf::Keyboard::Num7: prymityw = GL_TRIANGLE_FAN; break;
-                case sf::Keyboard::Num8: prymityw = GL_QUADS; break;
-                case sf::Keyboard::Num9: prymityw = GL_QUAD_STRIP; break;
-                case sf::Keyboard::Num0: prymityw = GL_POLYGON; break;
-                case sf::Keyboard::Escape: running = false; break;
-                default: break;
-                }
-            }
         }
 
-        // Generowanie nowych wierzchołków
-        std::vector<GLfloat> vertices;
-        float radius = 0.5f;
-        for (int i = 0; i < punkty; i++) {
-            float angle = 2.0f * 3.14159f * i / punkty;
-            // Pozycja X, Y, Z
-            vertices.push_back(radius * cos(angle));
-            vertices.push_back(radius * sin(angle));
-            vertices.push_back(0.0f);
-            // Kolor R, G, B (wyliczany dynamicznie)
-            vertices.push_back((float)i / punkty);
-            vertices.push_back(1.0f - (float)i / punkty);
-            vertices.push_back(0.5f);
-        }
+        // Sterowanie FPS (Góra/Dół - ruch, Lewo/Prawo - obrót) 
+        if (sf::Keyboard::isKeyPressed(sf::Keyboard::Up))
+            cameraPos += cameraSpeed * cameraFront;
+        if (sf::Keyboard::isKeyPressed(sf::Keyboard::Down))
+            cameraPos -= cameraSpeed * cameraFront;
+        if (sf::Keyboard::isKeyPressed(sf::Keyboard::Left))
+            obrot -= cameraSpeed;
+        if (sf::Keyboard::isKeyPressed(sf::Keyboard::Right))
+            obrot += cameraSpeed;
 
-        // Przesłanie danych do VBO
-        glBufferData(GL_ARRAY_BUFFER, vertices.size() * sizeof(GLfloat), vertices.data(), GL_DYNAMIC_DRAW);
+        // Aktualizacja kierunku patrzenia
+        cameraFront.x = sin(obrot);
+        cameraFront.z = -cos(obrot);
+        cameraFront = glm::normalize(cameraFront); // Zabezpieczenie przed błędami macierzy
 
-        // Atrybuty (muszą być zaktualizowane pod vec3 position)
-        GLint posAttrib = glGetAttribLocation(shaderProgram, "position");
-        glEnableVertexAttribArray(posAttrib);
-        glVertexAttribPointer(posAttrib, 3, GL_FLOAT, GL_FALSE, 6 * sizeof(GLfloat), 0);
+        // Czyszczenie ekranu i Z-bufora 
+        glClearColor(0.1f, 0.1f, 0.1f, 1.0f);
+        glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 
-        GLint colAttrib = glGetAttribLocation(shaderProgram, "color");
-        glEnableVertexAttribArray(colAttrib);
-        glVertexAttribPointer(colAttrib, 3, GL_FLOAT, GL_FALSE, 6 * sizeof(GLfloat), (void*)(3 * sizeof(GLfloat)));
+        // Macierz Modelu (przykładowa rotacja obiektu)
+        glm::mat4 model = glm::mat4(1.0f);
+        GLint uniModel = glGetUniformLocation(shaderProgram, "model");
+        glUniformMatrix4fv(uniModel, 1, GL_FALSE, glm::value_ptr(model));
 
-        glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
-        glClear(GL_COLOR_BUFFER_BIT);
+        // Macierz Widoku (Kamera LookAt) 
+        glm::mat4 view = glm::lookAt(cameraPos, cameraPos + cameraFront, cameraUp);
+        GLint uniView = glGetUniformLocation(shaderProgram, "view");
+        glUniformMatrix4fv(uniView, 1, GL_FALSE, glm::value_ptr(view));
 
-        glDrawArrays(prymityw, 0, punkty);
+        // Macierz Projekcji (Perspektywa) 
+        glm::mat4 proj = glm::perspective(glm::radians(45.0f), 800.0f / 600.0f, 0.06f, 100.0f);
+        GLint uniProj = glGetUniformLocation(shaderProgram, "proj");
+        glUniformMatrix4fv(uniProj, 1, GL_FALSE, glm::value_ptr(proj));
+
+        // Rysowanie sześcianu (36 wierzchołków)
+        glDrawArrays(GL_TRIANGLES, 0, 36);
 
         window.display();
     }
 
     glDeleteProgram(shaderProgram);
-    glDeleteShader(fragmentShader);
-    glDeleteShader(vertexShader);
     glDeleteBuffers(1, &vbo);
     glDeleteVertexArrays(1, &vao);
     window.close();
